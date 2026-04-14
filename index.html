@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Badulaque Paleto — Generador de Pedidos</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --card: #161616;
+    --border: #2a2a2a;
+    --accent: #e8ff00;
+    --accent2: #ff4500;
+    --text: #f0f0f0;
+    --muted: #666;
+    --ticket-bg: #faf8f0;
+    --ticket-text: #1a1a1a;
+    --ticket-muted: #555;
+    --ticket-dashed: #bbb;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    gap: 0;
+  }
+
+  /* ── SCANLINES overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ══════════════ LEFT PANEL ══════════════ */
+  .left-panel {
+    flex: 1;
+    padding: 2rem;
+    overflow-y: auto;
+    max-height: 100vh;
+  }
+
+  .store-header {
+    text-align: center;
+    margin-bottom: 2rem;
+    position: relative;
+  }
+
+  .store-header::before {
+    content: '◆ BADULAQUE ◆';
+    display: block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 4px;
+    margin-bottom: 0.5rem;
+  }
+
+  .store-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 8vw, 80px);
+    line-height: 0.9;
+    color: var(--text);
+    letter-spacing: 2px;
+    text-shadow: 4px 4px 0 var(--accent2), 8px 8px 0 rgba(232,255,0,0.2);
+  }
+
+  .store-sub {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(20px, 4vw, 36px);
+    color: var(--accent);
+    letter-spacing: 6px;
+    margin-top: 4px;
+  }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 1.5rem 0;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .divider span {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  .category-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    margin-bottom: 0.75rem;
+    padding-left: 2px;
+  }
+
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+    margin-bottom: 1.5rem;
+  }
+
+  .product-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.15s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .product-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--border);
+    transition: background 0.15s;
+  }
+
+  .product-card.has-qty {
+    border-color: rgba(232,255,0,0.4);
+    background: #191a0e;
+  }
+
+  .product-card.has-qty::before {
+    background: var(--accent);
+  }
+
+  .product-card:hover {
+    transform: translateY(-1px);
+    border-color: #444;
+  }
+
+  .product-card.special {
+    border-color: rgba(255,69,0,0.5);
+  }
+  .product-card.special::before {
+    background: var(--accent2);
+  }
+  .product-card.special.has-qty {
+    background: #1a0e0a;
+    border-color: rgba(255,69,0,0.7);
+  }
+
+  .p-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+  }
+
+  .p-price {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .p-price.special-price {
+    color: var(--accent2);
+  }
+
+  .special-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--accent2);
+    letter-spacing: 1px;
+    background: rgba(255,69,0,0.15);
+    padding: 1px 5px;
+    border-radius: 2px;
+    width: fit-content;
+  }
+
+  .qty-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .qty-btn {
+    width: 28px;
+    height: 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.1s, border-color 0.1s;
+    flex-shrink: 0;
+  }
+
+  .qty-btn:hover {
+    background: #2a2a2a;
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .qty-btn:active { transform: scale(0.95); }
+
+  .qty-input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .qty-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(232,255,0,0.15);
+  }
+
+  /* ══════════════ RIGHT PANEL — TICKET ══════════════ */
+  .right-panel {
+    width: 340px;
+    min-height: 100vh;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .ticket-wrapper {
+    padding: 1.5rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* ── THE ACTUAL TICKET ── */
+  .ticket {
+    background: var(--ticket-bg);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--ticket-text);
+    position: relative;
+    filter: drop-shadow(0 4px 24px rgba(0,0,0,0.6));
+  }
+
+  /* zig-zag top */
+  .ticket-top {
+    width: 100%;
+    height: 16px;
+    background: 
+      radial-gradient(circle at 0% 0%, transparent 10px, var(--ticket-bg) 10px),
+      radial-gradient(circle at 100% 0%, transparent 10px, var(--ticket-bg) 10px);
+    background-size: 20px 16px;
+    background-repeat: repeat-x;
+    background-position: left, right;
+    display: block;
+  }
+
+  .ticket-body {
+    padding: 0 1.25rem 1.25rem;
+  }
+
+  .ticket-header {
+    text-align: center;
+    padding: 0.5rem 0 1rem;
+    border-bottom: 1px dashed var(--ticket-dashed);
+    margin-bottom: 1rem;
+  }
+
+  .ticket-store {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    letter-spacing: 3px;
+    line-height: 1;
+    color: var(--ticket-text);
+  }
+
+  .ticket-subtitle {
+    font-size: 10px;
+    color: var(--ticket-muted);
+    letter-spacing: 2px;
+    margin-top: 2px;
+  }
+
+  .ticket-meta {
+    font-size: 10px;
+    color: var(--ticket-muted);
+    margin-top: 8px;
+    line-height: 1.8;
+  }
+
+  .ticket-items-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--ticket-muted);
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .ticket-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12px;
+    padding: 3px 0;
+    border-bottom: 1px dotted rgba(0,0,0,0.1);
+    gap: 8px;
+    animation: itemFadeIn 0.2s ease;
+  }
+
+  @keyframes itemFadeIn {
+    from { opacity: 0; transform: translateX(-4px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .ticket-item-name {
+    flex: 1;
+    text-transform: uppercase;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ticket-item-qty {
+    color: var(--ticket-muted);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .ticket-item-price {
+    font-weight: bold;
+    flex-shrink: 0;
+    font-size: 12px;
+  }
+
+  .ticket-empty {
+    font-size: 11px;
+    color: var(--ticket-muted);
+    text-align: center;
+    padding: 1.5rem 0;
+    letter-spacing: 1px;
+  }
+
+  .ticket-divider {
+    border: none;
+    border-top: 1px dashed var(--ticket-dashed);
+    margin: 1rem 0 0.75rem;
+  }
+
+  .ticket-subtotal {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+    color: var(--ticket-muted);
+  }
+
+  .ticket-total {
+    display: flex;
+    justify-content: space-between;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    padding: 6px 0;
+    border-top: 2px solid var(--ticket-text);
+    border-bottom: 2px solid var(--ticket-text);
+    margin: 6px 0 1rem;
+  }
+
+  .ticket-total-label { font-family: 'Bebas Neue', sans-serif; letter-spacing: 2px; }
+  .ticket-total-amount { font-family: 'Bebas Neue', sans-serif; }
+
+  .ticket-footer {
+    text-align: center;
+    font-size: 10px;
+    color: var(--ticket-muted);
+    letter-spacing: 1px;
+    line-height: 1.8;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--ticket-dashed);
+    margin-top: 0.5rem;
+  }
+
+  .barcode {
+    display: flex;
+    justify-content: center;
+    gap: 1px;
+    margin: 0.75rem 0 0.25rem;
+  }
+
+  .barcode span {
+    display: inline-block;
+    background: var(--ticket-text);
+    height: 32px;
+    border-radius: 0;
+  }
+
+  /* zig-zag bottom */
+  .ticket-bottom {
+    width: 100%;
+    height: 16px;
+    background: 
+      radial-gradient(circle at 0% 100%, transparent 10px, var(--ticket-bg) 10px),
+      radial-gradient(circle at 100% 100%, transparent 10px, var(--ticket-bg) 10px);
+    background-size: 20px 16px;
+    background-repeat: repeat-x;
+    background-position: left, right;
+    display: block;
+  }
+
+  /* ── BUTTONS ── */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn {
+    flex: 1;
+    height: 42px;
+    border: none;
+    border-radius: 3px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.1s;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-print {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-print:hover { opacity: 0.9; }
+
+  .btn-clear {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .btn-clear:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── ITEM COUNT badge ── */
+  .items-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    padding: 0.5rem 1.5rem 0;
+    letter-spacing: 1px;
+  }
+
+
+  /* ── LOCAL SELECTOR ── */
+  .local-selector {
+    padding: 0.75rem 1.25rem 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .local-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .local-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .local-select {
+    flex: 1;
+    height: 34px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 0 8px;
+    cursor: pointer;
+    outline: none;
+  }
+  .local-select:focus { border-color: var(--accent); }
+  .local-input {
+    flex: 1;
+    height: 34px;
+    background: var(--card);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 0 8px;
+    outline: none;
+    display: none;
+  }
+  .local-input::placeholder { color: var(--muted); }
+  .local-input:focus { box-shadow: 0 0 0 2px rgba(232,255,0,0.15); }
+  .ticket-dest {
+    font-size: 10px;
+    color: var(--ticket-muted);
+    letter-spacing: 1px;
+    margin-top: 4px;
+    font-style: italic;
+  }
+
+  /* ── SEARCH BAR ── */
+  .search-bar-wrap {
+    position: relative;
+    margin-bottom: 1rem;
+  }
+  .search-bar {
+    width: 100%;
+    height: 40px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0 36px 0 12px;
+    outline: none;
+    letter-spacing: 0.5px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .search-bar::placeholder { color: var(--muted); font-weight: 400; }
+  .search-bar:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(232,255,0,0.12);
+  }
+  .search-clear {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+    display: none;
+    line-height: 1;
+    transition: color 0.1s;
+  }
+  .search-clear:hover { color: var(--accent2); }
+
+  /* ── responsive ── */
+  @media (max-width: 700px) {
+    body { flex-direction: column; }
+    .right-panel { width: 100%; min-height: auto; position: static; height: auto; }
+    .left-panel { max-height: none; }
+  }
+
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .left-panel, .btn-row, .items-count { display: none !important; }
+    body::before { display: none !important; }
+    body {
+      background: white !important;
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .right-panel {
+      width: 100% !important;
+      max-width: 380px !important;
+      margin: 0 auto !important;
+      border: none !important;
+      height: auto !important;
+      min-height: auto !important;
+      overflow: visible !important;
+      position: static !important;
+      display: block !important;
+    }
+    .ticket-wrapper {
+      padding: 0 !important;
+      display: block !important;
+      overflow: visible !important;
+    }
+    .ticket {
+      filter: none !important;
+      page-break-inside: avoid;
+    }
+    .ticket-bg { background: #faf8f0 !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ LEFT: product selector ══ -->
+<div class="left-panel">
+  <div class="store-header">
+    <div class="store-title">BADULAQUE</div>
+    <div class="store-sub">PALETO</div>
+  </div>
+
+  <div class="divider"><span>CATÁLOGO DE PRODUCTOS</span></div>
+
+  <div class="search-bar-wrap">
+    <input class="search-bar" id="search-bar" type="text" placeholder="🔍  Buscar ingrediente..." oninput="filterGrid()" autocomplete="off">
+    <span class="search-clear" id="search-clear" onclick="clearSearch()">✕</span>
+  </div>
+
+  <div class="category-label" id="cat-label-normal">⬛ TODOS LOS PRODUCTOS — $5 CADA UNO</div>
+  <div class="products-grid" id="grid-normal"></div>
+  <div id="no-results" style="display:none;font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--muted);text-align:center;padding:2rem 0;letter-spacing:2px;">— SIN RESULTADOS —</div>
+</div>
+
+<!-- ══ RIGHT: ticket ══ -->
+<div class="right-panel">
+  <div class="local-selector">
+    <div style="display:flex;align-items:center;justify-content:space-between;"><div class="local-label">▶ PEDIDO PARA</div><span id="precio-mode-badge" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--accent);letter-spacing:1px;">PRECIOS VENTA</span></div>
+    <div class="local-row">
+      <input class="local-input" id="local-input" type="text"
+             placeholder="Nombre del local..."
+             oninput="updateDestino()"
+             style="display:block; width:100%;">
+    </div>
+  </div>
+  <div class="items-count" id="items-count">0 artículos en el pedido</div>
+
+  <div class="ticket-wrapper">
+    <div class="ticket">
+      <span class="ticket-top"></span>
+      <div class="ticket-body">
+
+        <div class="ticket-header">
+          <div class="ticket-store">BADULAQUE</div>
+          <div class="ticket-subtitle">◆ PALETO STORE ◆</div>
+          <div class="ticket-dest" id="ticket-dest">PARA: BADULAQUE PALETO</div>
+          <div class="ticket-meta" id="ticket-meta"></div>
+        </div>
+
+        <div class="ticket-items-header">
+          <span>ARTÍCULO</span>
+          <span>CANT.</span>
+          <span>PRECIO</span>
+        </div>
+
+        <div id="ticket-items">
+          <div class="ticket-empty">— PEDIDO VACÍO —</div>
+        </div>
+
+        <hr class="ticket-divider">
+
+        <div class="ticket-subtotal">
+          <span>SUBTOTAL</span>
+          <span id="t-subtotal">$0</span>
+        </div>
+        <div class="ticket-subtotal">
+          <span>ARTÍCULOS</span>
+          <span id="t-units">0 uds.</span>
+        </div>
+        <div class="ticket-subtotal" id="profit-row" style="display:none;">
+          <span>COSTE REAL</span>
+          <span id="t-cost">$0</span>
+        </div>
+        <div class="ticket-subtotal" id="ganancia-row" style="display:none;font-weight:bold;">
+          <span style="color:#1a1a1a;">GANANCIA</span>
+          <span id="t-ganancia" style="color:#2a7a2a;">$0</span>
+        </div>
+
+        <div class="ticket-total">
+          <span class="ticket-total-label">TOTAL</span>
+          <span class="ticket-total-amount" id="t-total">$0</span>
+        </div>
+
+        <div class="barcode" id="barcode"></div>
+
+        <div class="ticket-footer">
+          GRACIAS POR SU COMPRA<br>
+          *** BADULAQUE PALETO ***<br>
+          <span id="t-footer-date"></span>
+        </div>
+
+      </div>
+      <span class="ticket-bottom"></span>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-print" id="btn-cap" onclick="captureTicket()">CAPTURAR</button>
+    <button class="btn btn-clear" onclick="clearAll()">LIMPIAR</button>
+  </div>
+</div>
+
+<script>
+const products = [
+  { name: "Aceite",          price: 5,  sellPrice: 5 },
+  { name: "Licor",           price: 5,  sellPrice: 5 },
+  { name: "Agua",            price: 5,  sellPrice: 5 },
+  { name: "Agua Tónica",     price: 5,  sellPrice: 5 },
+  { name: "Arroz",           price: 5,  sellPrice: 5 },
+  { name: "Azúcar",          price: 5,  sellPrice: 5 },
+  { name: "Canela",          price: 5,  sellPrice: 5 },
+  { name: "Carne",           price: 5,  sellPrice: 5 },
+  { name: "Cebada",          price: 5,  sellPrice: 5 },
+  { name: "Cereal",          price: 5,  sellPrice: 5 },
+  { name: "Chocolate",       price: 5,  sellPrice: 5 },
+  { name: "Frutas",          price: 5,  sellPrice: 5 },
+  { name: "Gelatina",        price: 5,  sellPrice: 5 },
+  { name: "Granos de Café",  price: 5,  sellPrice: 5 },
+  { name: "Harina",          price: 5,  sellPrice: 5 },
+  { name: "Hielo",           price: 5,  sellPrice: 5 },
+  { name: "Hojas de Té",     price: 5,  sellPrice: 5 },
+  { name: "Huevos",          price: 5,  sellPrice: 5 },
+  { name: "Jamón",           price: 5,  sellPrice: 5 },
+  { name: "Jarabe de Goma",  price: 5,  sellPrice: 5 },
+  { name: "Leche",           price: 5,  sellPrice: 5 },
+  { name: "Pescado",         price: 5,  sellPrice: 5 },
+  { name: "Pollo",           price: 5,  sellPrice: 5 },
+  { name: "Proteína en Polvo", price: 5, sellPrice: 5 },
+  { name: "Queso",           price: 5,  sellPrice: 5 },
+  { name: "Sal",             price: 5,  sellPrice: 5 },
+  { name: "Salchicha",       price: 5,  sellPrice: 5 },
+  { name: "Vainilla",        price: 5,  sellPrice: 5 },
+  { name: "Vegetales",       price: 5,  sellPrice: 5 },
+];
+
+let modoVenta = true; // siempre en modo venta
+
+function getPrecio(p) {
+  return modoVenta ? p.sellPrice : p.price;
+}
+
+const qtys = new Array(products.length).fill(0);
+
+function buildGrids() {
+  const normal = document.getElementById('grid-normal');
+  normal.innerHTML = '';
+  products.forEach((p, i) => {
+    const card = makeCard(p, i);
+    normal.appendChild(card);
+  });
+}
+
+function filterGrid() {
+  const query = document.getElementById('search-bar').value.trim().toLowerCase();
+  const clearBtn = document.getElementById('search-clear');
+  const noResults = document.getElementById('no-results');
+  clearBtn.style.display = query ? 'block' : 'none';
+
+  let visible = 0;
+  products.forEach((p, i) => {
+    const card = document.getElementById('card-' + i);
+    if (!card) return;
+    const match = p.name.toLowerCase().includes(query);
+    card.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  noResults.style.display = visible === 0 ? 'block' : 'none';
+}
+
+function clearSearch() {
+  document.getElementById('search-bar').value = '';
+  filterGrid();
+  document.getElementById('search-bar').focus();
+}
+
+function makeCard(p, i) {
+  const card = document.createElement('div');
+  card.className = 'product-card';
+  card.id = 'card-' + i;
+  card.innerHTML = `
+    <div class="p-name">${p.name}</div>
+    <div class="p-price">$${p.price}</div>
+    <div class="qty-controls">
+      <button class="qty-btn" onclick="change(${i},-1)">−</button>
+      <input class="qty-input" type="number" min="0" id="qty-${i}" value="0"
+             onchange="setVal(${i},this.value)" oninput="setVal(${i},this.value)">
+      <button class="qty-btn" onclick="change(${i},1)">+</button>
+    </div>`;
+  return card;
+}
+
+function change(i, d) {
+  qtys[i] = Math.max(0, qtys[i] + d);
+  document.getElementById('qty-' + i).value = qtys[i];
+  refreshCard(i);
+  updateTicket();
+}
+
+function setVal(i, v) {
+  qtys[i] = Math.max(0, parseInt(v) || 0);
+  document.getElementById('qty-' + i).value = qtys[i];
+  refreshCard(i);
+  updateTicket();
+}
+
+function refreshCard(i) {
+  const card = document.getElementById('card-' + i);
+  if (qtys[i] > 0) card.classList.add('has-qty');
+  else card.classList.remove('has-qty');
+}
+
+function updateTicket() {
+  const itemsEl  = document.getElementById('ticket-items');
+  const totalEl  = document.getElementById('t-total');
+  const subEl    = document.getElementById('t-subtotal');
+  const unitsEl  = document.getElementById('t-units');
+  const countEl  = document.getElementById('items-count');
+
+  let total = 0, units = 0;
+  const lines = [];
+
+  products.forEach((p, i) => {
+    if (qtys[i] > 0) {
+      const sub = getPrecio(p) * qtys[i];
+      total += sub;
+      units += qtys[i];
+      lines.push({ name: p.name, qty: qtys[i], price: sub });
+    }
+  });
+
+  if (lines.length === 0) {
+    itemsEl.innerHTML = '<div class="ticket-empty">— PEDIDO VACÍO —</div>';
+  } else {
+    itemsEl.innerHTML = lines.map(l => `
+      <div class="ticket-item">
+        <span class="ticket-item-name">${l.name}</span>
+        <span class="ticket-item-qty">x${l.qty}</span>
+        <span class="ticket-item-price">$${l.price}</span>
+      </div>`).join('');
+  }
+
+  totalEl.textContent = '$' + total;
+  subEl.textContent   = '$' + total;
+  unitsEl.textContent = units + ' ud' + (units !== 1 ? 's.' : '.');
+  countEl.textContent = units > 0
+    ? units + ' artículo' + (units !== 1 ? 's' : '') + ' en el pedido'
+    : '0 artículos en el pedido';
+
+  if (modoVenta) {
+    let coste = 0;
+    products.forEach((p, i) => { if (qtys[i] > 0 && !p.noSell) coste += p.price * qtys[i]; });
+    const ganancia = total - coste;
+    document.getElementById('profit-row').style.display = 'flex';
+    document.getElementById('ganancia-row').style.display = 'flex';
+    document.getElementById('t-cost').textContent = '$' + coste;
+    document.getElementById('t-ganancia').textContent = '$' + ganancia;
+  } else {
+    document.getElementById('profit-row').style.display = 'none';
+    document.getElementById('ganancia-row').style.display = 'none';
+  }
+
+  generateBarcode(total);
+}
+
+function generateBarcode(seed) {
+  const bc = document.getElementById('barcode');
+  bc.innerHTML = '';
+  const rng = (s) => { let x = Math.sin(s) * 10000; return x - Math.floor(x); };
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('span');
+    const w = Math.round(rng(seed * 7 + i * 13) * 3) + 1;
+    s.style.width = w + 'px';
+    bc.appendChild(s);
+  }
+}
+
+function clearAll() {
+  qtys.fill(0);
+  products.forEach((_, i) => {
+    document.getElementById('qty-' + i).value = 0;
+    refreshCard(i);
+  });
+  updateTicket();
+}
+
+// Set date/time on ticket
+function setDateTime() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const d = `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`;
+  const t = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  document.getElementById('ticket-meta').innerHTML =
+    `FECHA: ${d}<br>HORA:  ${t}<br>PEDIDO #${Math.floor(Math.random()*9000)+1000}`;
+  document.getElementById('t-footer-date').textContent = `${d}  ${t}`;
+}
+
+buildGrids();
+setDateTime();
+generateBarcode(0);
+
+function updateDestino() {
+  const val = document.getElementById('local-input').value.trim();
+  document.getElementById('ticket-dest').textContent =
+    val ? 'PARA: ' + val.toUpperCase() : 'PARA: ...';
+}
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+function captureTicket() {
+  const btn = document.getElementById('btn-cap');
+  btn.textContent = 'GENERANDO...';
+  btn.disabled = true;
+
+  const ticket = document.querySelector('.ticket');
+
+  html2canvas(ticket, {
+    scale: 3,
+    useCORS: true,
+    backgroundColor: '#faf8f0',
+    logging: false,
+    onclone: function(cloned) {
+      const t = cloned.querySelector('.ticket');
+      if (t) {
+        t.style.filter = 'none';
+        t.style.boxShadow = 'none';
+      }
+    }
+  }).then(function(canvas) {
+    const link = document.createElement('a');
+    link.download = 'ticket-badulaque.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    btn.textContent = 'CAPTURAR';
+    btn.disabled = false;
+  }).catch(function(err) {
+    console.error(err);
+    btn.textContent = 'CAPTURAR';
+    btn.disabled = false;
+  });
+}
+</script>
+</body>
+</html>
